@@ -52,6 +52,8 @@ struct ContentView: View {
                     query = ""
                     result = nil
                     errorText = nil
+                    isTranslating = false
+                    pendingText = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.tertiary)
@@ -136,22 +138,27 @@ struct ContentView: View {
 
     private func runLookup() {
         errorText = nil
+        isTranslating = false
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else {
             result = nil
+            pendingText = nil
             return
         }
         let direction = LangUtil.directionLabel(for: term)
         let queryIsChinese = LangUtil.isChinese(term)
 
-        // 1) Try the built-in bilingual dictionary first (rich definition).
+        // Try the built-in bilingual dictionary (rich definition).
         if let def = DictionaryService.lookup(term) {
             result = LookupResult(text: def, source: .dictionary, direction: direction,
                                   queryIsChinese: queryIsChinese)
+            pendingText = nil
             return
         }
-        // 2) Fall back to Apple's on-device translation.
-        requestTranslation(term, direction: direction)
+        // Word not found in the built-in dictionary. Inform the user directly.
+        result = nil
+        pendingText = nil
+        errorText = "词典中未查到“\(term)”。"
     }
 
     private func requestTranslation(_ text: String, direction: String) {
@@ -159,15 +166,17 @@ struct ContentView: View {
         pendingDirection = direction
         result = nil
         isTranslating = true
+        errorText = nil
 
+        let source = LangUtil.sourceLanguage(for: text)
         let target = LangUtil.targetLanguage(for: text)
-        if let existing = config, existing.target == target {
+        if let existing = config, existing.source == source && existing.target == target {
             // Same language pair as last time — nudge the task to run again.
             var updated = existing
             updated.invalidate()
             config = updated
         } else {
-            config = TranslationSession.Configuration(source: nil, target: target)
+            config = TranslationSession.Configuration(source: source, target: target)
         }
     }
 
@@ -175,14 +184,20 @@ struct ContentView: View {
         guard let text = pendingText else { return }
         do {
             let response = try await session.translate(text)
+            guard pendingText == text, isTranslating else { return }
             result = LookupResult(text: response.targetText,
                                   source: .translation,
                                   direction: pendingDirection)
             errorText = nil
+        } catch is CancellationError {
+            return
         } catch {
+            guard pendingText == text, isTranslating else { return }
             result = nil
             errorText = "翻译不可用。可在「系统设置 › 翻译语言」中下载中/英语言包后重试。"
         }
-        isTranslating = false
+        if pendingText == text {
+            isTranslating = false
+        }
     }
 }

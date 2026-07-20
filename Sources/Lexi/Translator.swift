@@ -78,6 +78,13 @@ enum LangUtil {
         return nil
     }
 
+    /// Source language for the Apple translation fallback.
+    static func sourceLanguage(for text: String) -> Locale.Language {
+        isChinese(text)
+            ? Locale.Language(identifier: "zh-Hans")
+            : Locale.Language(identifier: "en")
+    }
+
     /// Target language for the Apple translation fallback.
     static func targetLanguage(for text: String) -> Locale.Language {
         isChinese(text)
