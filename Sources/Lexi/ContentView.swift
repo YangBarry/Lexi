@@ -3,6 +3,8 @@ import Translation
 import AppKit
 
 struct ContentView: View {
+    var isMenuBarMode: Bool = true
+
     @State private var query = ""
     @State private var result: LookupResult?
     @State private var errorText: String?
@@ -25,7 +27,7 @@ struct ContentView: View {
             Divider()
             footer
         }
-        .frame(width: 340)
+        .frame(width: isMenuBarMode ? 340 : nil)
         .translationTask(config) { session in
             await runTranslation(session)
         }
@@ -112,7 +114,8 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
         }
-        .frame(minHeight: 240, maxHeight: 460)
+        .frame(minHeight: isMenuBarMode ? 240 : 300,
+               maxHeight: isMenuBarMode ? 460 : .infinity)
     }
 
     private var footer: some View {
@@ -125,10 +128,12 @@ struct ContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button("退出") { NSApplication.shared.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if isMenuBarMode {
+                Button("退出") { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
